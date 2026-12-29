@@ -1061,6 +1061,7 @@
   <div id="hudTopRight" class="hidden fixed top-3 right-3 z-20 flex flex-col items-end gap-2">
     <div class="flex items-center gap-1.5">
       <button id="micBtn" type="button" class="icon-btn glass"></button>
+      <button id="camSpinBtn" type="button" class="hidden icon-btn glass" title="Videoni burish">🔄</button>
       <button id="camBtn" type="button" class="icon-btn glass"></button>
       <button id="speakerBtn" type="button" class="icon-btn glass"></button>
       <button id="chatToggleBtn" type="button" class="icon-btn glass">💬</button>
@@ -1182,6 +1183,7 @@
   <div id="screenPanel" class="hidden side-panel glass">
     <div class="sp-head"><b>🖥️ Ekran</b><button id="screenClose" type="button" class="sp-x">✕</button></div>
     <button id="cineAddBtn" type="button" class="sp-btn main"></button>
+    <div class="sp-row"><input id="cineUrlInput" type="url" placeholder="YouTube / Instagram / mp4" style="flex:1;min-width:0;border-radius:8px;padding:6px 8px;font-size:12px;background:#0f172a;color:#fff;border:1px solid #475569"><button id="cineUrlBtn" type="button" class="sp-btn" style="flex:0 0 auto">▶</button></div>
     <div id="viewBox" class="hidden sp-box">
       <div class="sp-row"><button id="viewLeft" type="button" class="sp-btn">⟲ 90°</button><button id="viewRight" type="button" class="sp-btn">⟳ 90°</button><button id="viewReset" type="button" class="sp-btn">Asl</button></div>
       <label class="sp-lab">🔄<input id="viewRot" type="range" min="-180" max="180" step="1" value="0"></label>
@@ -1456,13 +1458,13 @@
       ];
 
       // Avtobus yo‘li (shahar ko‘chasi, yopiq halqa) va bekatlar
-      const ROAD = new THREE.CatmullRomCurve3([[18, 38], [34, 58], [15, 74], [30, 98], [31, 122], [28, 147], [-4, 150], [-38, 145], [-42, 112], [-36, 76], [-46, 54], [-38, 24], [-26, 2], [-28, -20], [-18, -50], [-16, -80], [1, -99], [24, -88], [52, -62], [60, -34], [56, -6], [42, 22]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+      const ROAD = new THREE.CatmullRomCurve3([[18, 38], [34, 58], [15, 74], [34, 98], [35, 122], [31, 149], [-4, 150], [-38, 145], [-42, 112], [-36, 76], [-40, 54], [-36, 24], [-26, 2], [-28, -20], [-18, -50], [-16, -80], [1, -99], [24, -88], [52, -62], [58.5, -34], [56, -6], [42, 22]].map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
       const ROAD_PTS = ROAD.getSpacedPoints(360);
       const BUS_STOPS = [[18, 38, 'Pochta', 'Post'], [34, 58, 'Yaylov', 'Pasture'], [15, 74, 'Kinoteatr', 'Cinema'], [31, 112, 'Loyiha maydoni', 'Project field'],
         [-4, 150, 'Shimoliy bog‘', 'North park'], [-40, 112, 'Ajdarholar', 'Dragons'], [-46, 54, 'Qishloq', 'Village'], [-26, 2, 'Gulxan', 'Campfire'],
         [-28, -20, 'Xarobalar', 'Ruins'], [1, -99, 'Tunnel', 'Tunnel'], [52, -62, 'Tegirmon', 'Windmill'], [56, -6, 'Ko‘l', 'Lake']];
       // yo‘l ostidagi yer tekislanadi (ko‘l ustida ko‘tarma bo‘ladi)
-      const ROAD_N = 720, ROAD_CELL = 12, roadGrid = new Map();
+      const ROAD_N = 720, ROAD_CELL = 16, roadGrid = new Map();
       {
         const pts = ROAD.getSpacedPoints(ROAD_N).slice(0, ROAD_N);
         const raw = pts.map((p) => Math.max(baseHeight(p.x, p.z), WATER_LEVEL + 0.6));
@@ -1476,7 +1478,7 @@
       }
       function roadNear(x, z) { // eng yaqin yo‘l nuqtasi (12 m ichida)
         const cx = Math.floor(x / ROAD_CELL), cz = Math.floor(z / ROAD_CELL);
-        let best = null, bd = 144;
+        let best = null, bd = 256;
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
           for (const p of roadGrid.get((cx + i) + ':' + (cz + j)) || []) {
             const d = (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z);
@@ -1489,7 +1491,7 @@
       function getTerrainHeight(x, z) {
         let h = baseHeight(x, z);
         const rn = roadNear(x, z);
-        if (rn) h = THREE.MathUtils.lerp(rn.h, h, THREE.MathUtils.smoothstep(rn.d, 6, 11.5));
+        if (rn) h = THREE.MathUtils.lerp(rn.h, h, THREE.MathUtils.smoothstep(rn.d, 9, 15));
         const dv = Math.hypot(x - HIDDEN.x, z - HIDDEN.z);
         if (dv < HIDDEN.r + 18) h = THREE.MathUtils.lerp(h, HIDDEN.y, 1 - THREE.MathUtils.smoothstep(dv, HIDDEN.r, HIDDEN.r + 18));
         const ax = Math.abs(x - TUNNEL.x);
@@ -1638,7 +1640,7 @@
       // ---------- Ko'p takrorlanadigan narsalar (InstancedMesh) ----------
       const PATH = [[4, 42], [6, 34], [8, 27]];
       function isClear(x, z, pad) {
-        for (const p of ROAD_PTS) if (Math.abs(p.x - x) < 9 && Math.abs(p.z - z) < 9 && Math.hypot(p.x - x, p.z - z) < 5.4 + Math.max(pad, 0)) return false;
+        for (const p of ROAD_PTS) if (Math.abs(p.x - x) < 12 && Math.abs(p.z - z) < 12 && Math.hypot(p.x - x, p.z - z) < 8.6 + Math.max(pad, 0)) return false;
         if (Math.hypot(x - HIDDEN.x, z - HIDDEN.z) < HIDDEN.r + 3) return false;
         if (Math.abs(x - TUNNEL.x) < 10 + pad && z < -104 && z > -182) return false;
         if (Math.hypot(x - 4, z - 46) < 13 + pad) return false;
@@ -1699,7 +1701,7 @@
           instancedMeshes.push(m);
         }
       }
-      const offStreet = (p) => { const r = roadNear(p.x, p.z); return !r || r.d > 11; }; // ko‘cha bo‘yida faqat qator daraxtlar
+      const offStreet = (p) => { const r = roadNear(p.x, p.z); return !r || r.d > 14.5; }; // ko‘cha bo‘yida faqat qator daraxtlar
       const pines = scatter(480, 20, 172, 1.0, 24, 2).filter(offStreet);
       instanced(new THREE.CylinderGeometry(0.28, 0.42, 2.2, 6), std(0x5c3d28), pines, 1.0, true);
       const pinePal = [0x265c36, 0x2f6d3e, 0x1f4e2d, 0x3b7a45];
@@ -1945,7 +1947,7 @@
         const a = (i / 56) * Math.PI * 2;
         if (i % 56 > 25 && i % 56 < 31) continue; // darvoza
         const x = PASTURE.x + Math.cos(a) * 21, z = PASTURE.z + Math.sin(a) * 21;
-        const onRoad = [a, a + 0.056, a + 0.112].some((t) => { const r = roadNear(PASTURE.x + Math.cos(t) * 21, PASTURE.z + Math.sin(t) * 21); return r && r.d < 6; });
+        const onRoad = [a, a + 0.056, a + 0.112].some((t) => { const r = roadNear(PASTURE.x + Math.cos(t) * 21, PASTURE.z + Math.sin(t) * 21); return r && r.d < 9; });
         if (onRoad) continue; // ko‘cha o‘tgan joyda panjara yo‘q
         const y = getTerrainHeight(x, z);
         box(scene, 0.22, 1.2, 0.22, beamMat, x, y + 0.6, z);
@@ -2256,7 +2258,7 @@
         }
       }
       { // Bog'bon
-        const x = 20, z = 32, y = getTerrainHeight(x, z);
+        const x = 8, z = 40, y = getTerrainHeight(x, z);
         const can = new THREE.Group();
         cyl(can, 0.22, 0.22, 0.34, 8, std(0x38bdf8), 0, 0, 0);
         box(can, 0.07, 0.07, 0.55, std(0x38bdf8), 0, 0.02, 0.36).rotation.x = 0.35;
@@ -2745,7 +2747,7 @@
         g.putImageData(img, 0, 0);
         g.beginPath(); // avtobus yo‘li
         ROAD_PTS.forEach((p, i) => { const [mx, my] = toMap(p.x, p.z, MAP_PX); if (i) g.lineTo(mx, my); else g.moveTo(mx, my); });
-        g.strokeStyle = '#475569'; g.lineWidth = 3.5; g.stroke();
+        g.strokeStyle = '#475569'; g.lineWidth = 6; g.stroke();
         return c;
       }
       const toMap = (x, z, size) => [((x + MAP_HALF) / (MAP_HALF * 2)) * size, ((z + MAP_HALF) / (MAP_HALF * 2)) * size];
@@ -2878,7 +2880,7 @@
       // ============================================================
       // 3f. Ochiq kinoteatr: katta ekran (rasm / video) va tomoshabinlar
       // ============================================================
-      const emptyCine = () => ({ id: '', kind: '', mime: '', name: '', playing: false, elapsed: 0, owner: '', ownerName: '', lyrics: '', view: { r: 0, z: 1, x: 0, y: 0 } });
+      const emptyCine = () => ({ id: '', kind: '', mime: '', name: '', url: '', playing: false, elapsed: 0, owner: '', ownerName: '', lyrics: '', view: { r: 0, z: 1, x: 0, y: 0 } });
       let cine = emptyCine(), cineStart = 0, cineShown = '', cineVideo = null, cineUrl = '', cineTex = null, cineBusy = '', lyricLines = null, boardTex = null, board = null, boardAt = 0;
       const SCREEN_W = 16, SCREEN_H = 9, SCREEN_Z = CINEMA.z + 13;
       const cinema = new THREE.Group();
@@ -3086,11 +3088,12 @@
         cineShown = ''; lyricLines = null; boardTex = null; lyricScroll = 0;
       }
       function showMedia() {
-        if (!cine.id || cineShown === cine.id || !assets.has(cine.id)) return;
+        if (!cine.id || cineShown === cine.id || (!cine.url && !assets.has(cine.id))) return;
         dropMedia();
         const id = cine.id;
         cineShown = id;
-        cineUrl = URL.createObjectURL(new Blob([assets.get(id)], { type: cine.mime }));
+        if (isEmbed()) { drawLinkCard(); return; }
+        if (!cine.url) cineUrl = URL.createObjectURL(new Blob([assets.get(id)], { type: cine.mime }));
         if (cine.kind === 'image') {
           const img = new Image();
           img.onload = () => {
@@ -3109,15 +3112,16 @@
         const v = document.createElement(video ? 'video' : 'audio');
         v.loop = cine.kind !== 'karaoke'; v.preload = 'auto';
         if (video) { v.playsInline = true; v.setAttribute('playsinline', ''); }
+        if (cine.url) v.crossOrigin = 'anonymous';
         v.onloadeddata = () => {
           if (cineVideo !== v) return;
           if (video) screenFrom(v, v.videoWidth, v.videoHeight);
           syncCine(true);
         };
-        v.onerror = () => { if (cineVideo === v) showToast(tr('Bu faylni brauzer ocholmadi (MP4, WebM yoki MP3 qo‘ying)', 'The browser cannot play this file (use MP4, WebM or MP3)')); };
+        v.onerror = () => { if (cineVideo === v) showToast(cine.url ? tr('Bu havoladagi videoni o‘ynatib bo‘lmadi (sayt ruxsat bermaydi)', 'This link cannot be played (the site blocks it)') : tr('Bu faylni brauzer ocholmadi (MP4, WebM yoki MP3 qo‘ying)', 'The browser cannot play this file (use MP4, WebM or MP3)')); };
         cineVideo = v;
         if (!video) { boardOn(); drawBoard(performance.now() / 1000); }
-        v.src = cineUrl;
+        v.src = cine.url || cineUrl;
       }
       let cineBlocked = false;
       const LYRICS_MAX = 20000;
@@ -3147,14 +3151,14 @@
       window.addEventListener('pointerdown', () => { if (cineBlocked) { cineBlocked = false; syncCine(false); } });
       function applyCine(c) {
         const prev = cine.id;
-        const ok = c && validId(c.id) && ['image', 'video', 'audio', 'karaoke'].includes(c.kind) && /^(image|video|audio)\/[a-z0-9.+-]{1,40}$/.test(c.mime);
-        cine = ok ? { id: c.id, kind: c.kind, mime: c.mime, name: String(c.name || '').slice(0, 80), playing: !!c.playing, elapsed: Math.max(0, num(c.elapsed, 0)),
+        const ok = c && validId(c.id) && ['image', 'video', 'audio', 'karaoke', 'youtube', 'instagram'].includes(c.kind) && (!c.url || !!parseLink(c.url)) && /^(image|video|audio)\/[a-z0-9.+-]{1,40}$/.test(c.mime);
+        cine = ok ? { id: c.id, kind: c.kind, mime: c.mime, name: String(c.name || '').slice(0, 80), url: c.url ? String(c.url) : '', playing: !!c.playing, elapsed: Math.max(0, num(c.elapsed, 0)),
           owner: String(c.owner || '').slice(0, 80), ownerName: String(c.ownerName || '').slice(0, 16), lyrics: String(c.lyrics || '').slice(0, LYRICS_MAX), view: cleanView(c.view) } : emptyCine();
         if (cine.id === prev && performance.now() - viewAt < 700 && myView) cine.view = myView; // surayotganimda orqaga sakramasin
         cineStart = performance.now() - cine.elapsed * 1000;
         if (prev && prev !== cine.id) { assets.delete(prev); assetKind.delete(prev); }
         if (!cine.id) { if (prev || cineShown) { dropMedia(); drawIdle(); } return; }
-        if (!assets.has(cine.id)) requestAsset(cine.id, 'screen');
+        if (!cine.url && !assets.has(cine.id)) requestAsset(cine.id, 'screen');
         showMedia();
         refreshView();
         syncCine(false);
@@ -3168,7 +3172,8 @@
       function hostCine(a) {
         const cur = cinePacket(), who = a.id || myId;
         if (cineLocked(who)) return;
-        if (a.action === 'set' && !isGlobal && validId(a.cid) && assetKind.get(a.cid) === 'screen') publishCine({ id: a.cid, kind: a.kind, mime: a.mime, name: a.name, lyrics: a.lyrics, owner: who, ownerName: playerName(who), playing: true, elapsed: 0 });
+        if (a.action === 'set' && !screenOff() && validId(a.cid) && assetKind.get(a.cid) === 'screen') publishCine({ id: a.cid, kind: a.kind, mime: a.mime, name: a.name, lyrics: a.lyrics, owner: who, ownerName: playerName(who), playing: true, elapsed: 0 });
+        else if (a.action === 'link' && !screenOff() && parseLink(a.url)) { const l = parseLink(a.url); publishCine({ id: newId(), kind: l.kind, mime: 'video/mp4', name: l.name, url: a.url, owner: who, ownerName: playerName(who), playing: true, elapsed: 0 }); }
         else if (a.action === 'toggle' && cur.id) publishCine(Object.assign(cur, { playing: !cur.playing }));
         else if (a.action === 'restart' && cur.id) publishCine(Object.assign(cur, { playing: true, elapsed: 0 }));
         else if (a.action === 'view' && cur.id) publishCine(Object.assign(cur, { view: cleanView(a.view) }));
@@ -3182,14 +3187,15 @@
       setInterval(() => { if (netMode === 'host' && guestConns.size && cine.id) broadcastNetworkMessage({ type: 'cineState', c: cinePacket() }); }, 4000);
       setInterval(() => { // tovush masofaga qarab, video hammada bir xil joyda
         if (!isInWorld) return;
-        if (cine.id && !assets.has(cine.id)) requestAsset(cine.id, 'screen');
+        if (cine.id && !cine.url && !assets.has(cine.id)) requestAsset(cine.id, 'screen');
         syncCine(false);
+        syncEmbed();
       }, 500);
 
       const MEDIA_EXT = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
       const mimeOf = (f) => f.type || MEDIA_EXT[String(f.name).split('.').pop().toLowerCase()] || '';
       function sendToScreen(file, kind, lyrics) {
-        if (file.size > ASSET_LIMIT.screen) return showToast(tr('Fayl 30 MB dan kichik bo‘lsin', 'The file must be under 30 MB'));
+        if (file.size > ASSET_LIMIT.screen) return showToast(tr('Fayl 100 MB dan kichik bo‘lsin', 'The file must be under 100 MB'));
         ensureAudio();
         const id = newId(), mime = mimeOf(file);
         showToast(tr('Ekranga yuklanmoqda...', 'Sending to the screen...'));
@@ -3198,11 +3204,110 @@
       $('cineFile').addEventListener('change', (e) => {
         const file = e.target.files[0];
         e.target.value = '';
-        if (!file || isGlobal) return;
+        if (!file || screenOff()) return;
         const type = mimeOf(file).split('/')[0];
         if (!['image', 'video', 'audio'].includes(type)) return showToast(tr('Rasm, video yoki musiqa tanlang', 'Choose a picture, video or music'));
         sendToScreen(file, type, '');
       });
+
+      // ---------- video havolasi: to‘g‘ridan-to‘g‘ri fayl, YouTube, Instagram ----------
+      function parseLink(text) {
+        let u;
+        try { u = new URL(String(text).trim()); } catch (e) { return null; }
+        if (u.protocol !== 'https:' || u.href.length > 500) return null;
+        const host = u.hostname.replace(/^(www|m|music)\./, '');
+        if (host === 'youtu.be' || host === 'youtube.com') {
+          const m = host === 'youtu.be' ? u.pathname.match(/^\/([\w-]{11})/) : u.pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{11})/) || (u.searchParams.get('v') || '').match(/^([\w-]{11})$/);
+          return m ? { kind: 'youtube', vid: m[1], name: 'YouTube' } : null;
+        }
+        if (host === 'instagram.com') {
+          const m = u.pathname.match(/\/(p|reel|reels|tv)\/([\w-]+)/);
+          return m ? { kind: 'instagram', vid: `${m[1] === 'reels' ? 'reel' : m[1]}/${m[2]}`, name: 'Instagram' } : null;
+        }
+        return /\.(mp4|webm|mov|m4v)$/i.test(u.pathname) ? { kind: 'video', name: u.pathname.split('/').pop().slice(0, 60) } : null;
+      }
+      const isEmbed = () => cine.kind === 'youtube' || cine.kind === 'instagram';
+      function drawLinkCard() {
+        const c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+        const g = c.getContext('2d');
+        g.fillStyle = '#0b0f19'; g.fillRect(0, 0, 1280, 720);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.font = '800 90px system-ui';
+        g.fillText(`▶ ${cine.name}`, 640, 320);
+        g.font = '600 40px system-ui'; g.fillStyle = '#94a3b8';
+        g.fillText(tr('Ekran oldiga keling', 'Come in front of the screen'), 640, 440);
+        setScreen(new THREE.CanvasTexture(c), 16 / 9);
+      }
+      // YouTube/Instagram 3D rasmga chizib bo‘lmaydi: pleyer oynasi ekran ustiga moslab qo‘yiladi
+      let embed = null; // { id, el, w, h, playing }
+      const ytSend = (func, args) => { if (embed && embed.el.contentWindow) embed.el.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: args || [] }), '*'); };
+      function dropEmbed() { if (embed) { embed.el.remove(); embed = null; } }
+      function makeEmbed() {
+        const link = parseLink(cine.url);
+        if (!link) return;
+        const yt = link.kind === 'youtube', el = document.createElement('iframe');
+        const w = yt ? 640 : 360, h = 640 * (yt ? 9 / 16 : 1);
+        el.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+        el.referrerPolicy = 'strict-origin-when-cross-origin';
+        el.setAttribute('allowfullscreen', '');
+        el.src = yt ? `https://www.youtube.com/embed/${link.vid}?autoplay=1&enablejsapi=1&playsinline=1&rel=0&loop=1&playlist=${link.vid}&start=${Math.floor(cineElapsed())}` : `https://www.instagram.com/${link.vid}/embed/`;
+        el.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:${h}px;border:0;background:#000;transform-origin:0 0;z-index:1;visibility:hidden`;
+        renderer.domElement.after(el);
+        embed = { id: cine.id, el, w, h, playing: true, start: cine.elapsed };
+      }
+      function syncEmbed() {
+        if (!embed) return;
+        const vol = musicMuted ? 0 : Math.round(stageGain() * 100);
+        ytSend(vol ? 'unMute' : 'mute'); ytSend('setVolume', [vol]);
+        ytSend(cine.playing ? 'playVideo' : 'pauseVideo');
+        if (cineElapsed() < 1.5 && cine.playing) ytSend('seekTo', [0, true]);
+      }
+      const corner = new THREE.Vector3();
+      function quadCss(w, h, pts) { // to‘rtburchakni ekranning 4 burchagiga cho‘zish (matrix3d)
+        const src = [[0, 0], [w, 0], [w, h], [0, h]], m = [];
+        src.forEach(([x, y], i) => {
+          const [X, Y] = pts[i];
+          m.push([x, y, 1, 0, 0, 0, -x * X, -y * X, X], [0, 0, 0, x, y, 1, -x * Y, -y * Y, Y]);
+        });
+        for (let c = 0; c < 8; c++) {
+          let p = c;
+          for (let r = c + 1; r < 8; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+          [m[c], m[p]] = [m[p], m[c]];
+          if (Math.abs(m[c][c]) < 1e-9) return '';
+          for (let r = 0; r < 8; r++) if (r !== c) { const k = m[r][c] / m[c][c]; for (let j = c; j < 9; j++) m[r][j] -= k * m[c][j]; }
+        }
+        const v = m.map((row, i) => row[8] / row[i]);
+        return `matrix3d(${v[0]},${v[3]},0,${v[6]},${v[1]},${v[4]},0,${v[7]},0,0,1,0,${v[2]},${v[5]},0,1)`;
+      }
+      function placeEmbed() {
+        const wanted = isEmbed() && cine.id && isInWorld && stageDist(localPlayer.pos) < 45;
+        if (embed && (!wanted || embed.id !== cine.id)) dropEmbed();
+        if (!wanted) return;
+        if (!embed) makeEmbed();
+        if (!embed) return;
+        const cv = renderer.domElement, W = cv.clientWidth, H = cv.clientHeight;
+        const sw = SCREEN_H * (embed.w / embed.h), cy = CINEMA.y + SCREEN_H / 2 + 1.7;
+        let ok = camera.position.z < SCREEN_Z - 0.5;
+        camera.updateMatrixWorld();
+        const pts = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([sx, sy]) => {
+          corner.set(CINEMA.x + (sx * sw) / 2, cy + (sy * SCREEN_H) / 2, SCREEN_Z).applyMatrix4(camera.matrixWorldInverse);
+          if (corner.z > -0.5) ok = false;
+          corner.applyMatrix4(camera.projectionMatrix);
+          return [cv.offsetLeft + ((corner.x + 1) / 2) * W, cv.offsetTop + ((1 - corner.y) / 2) * H];
+        });
+        const css = ok ? quadCss(embed.w, embed.h, pts) : '';
+        embed.el.style.visibility = css ? 'visible' : 'hidden';
+        if (css) embed.el.style.transform = css;
+      }
+      const sendLink = () => {
+        const url = $('cineUrlInput').value.trim();
+        if (screenOff() || cineLocked(myId)) return;
+        if (!parseLink(url)) return showToast(tr('YouTube, Instagram yoki .mp4/.webm havolasi kerak (https)', 'Paste a YouTube, Instagram or .mp4/.webm link (https)'));
+        ensureAudio();
+        cineAction('link', { url });
+        $('cineUrlInput').value = ''; $('cineUrlInput').blur();
+      };
+      $('cineUrlBtn').addEventListener('click', sendLink);
+      $('cineUrlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendLink(); });
 
       // ---------- karaoke oynasi ----------
       let karaSong = null;
@@ -3233,7 +3338,7 @@
       });
       $('karaStart').addEventListener('click', () => {
         const text = $('karaText').value.trim().slice(0, LYRICS_MAX);
-        if (!karaSong || !text || isGlobal) return;
+        if (!karaSong || !text || screenOff()) return;
         if (cineLocked(myId)) return showToast(tr('Karaoke hozir band', 'Karaoke is taken right now'));
         if (!parseLyrics(text, 100).length) return showToast(tr('Matnda qator topilmadi', 'No lyric lines found'));
         sendToScreen(karaSong, 'karaoke', text);
@@ -3270,24 +3375,25 @@
       // ---------- har kadr ----------
       let cineKey = '';
       function updateCinema(t) {
+        placeEmbed();
         const near = isInWorld && stageDist(localPlayer.pos) < 17;
         const locked = cineLocked(myId), ended = cineEnded();
         if (!near) screenOpen = false;
-        const key = [lang, near, screenOpen, isGlobal, cine.id, cine.playing, cine.owner, musicMuted, locked, ended].join();
+        const key = [lang, near, screenOpen, screenOff(), cine.id, cine.playing, cine.owner, musicMuted, locked, ended].join();
         if (key !== cineKey) {
           const langChanged = !cineKey.startsWith(lang + ',');
           cineKey = key;
           if (langChanged && !cine.id) drawIdle();
           $('miniMap').style.opacity = near ? '0.22' : ''; // ekranni to‘sib qo‘ymasin
           const show = (id, on, text) => { const b = $(id); b.classList.toggle('hidden', !on); if (on && text) b.textContent = text; };
-          const timed = cine.kind === 'video' || cine.kind === 'audio' || cine.kind === 'karaoke';
+          const timed = cine.kind === 'youtube' || cine.kind === 'video' || cine.kind === 'audio' || cine.kind === 'karaoke';
           const picture = cine.kind === 'image' || cine.kind === 'video';
           show('screenBtn', near && !screenOpen, tr('🖥️ Ekran', '🖥️ Screen'));
-          show('cineKaraBtn', near && !isGlobal && !screenOpen, locked ? `🔒 ${cine.ownerName}` : '🎤 Karaoke');
+          show('cineKaraBtn', near && !screenOff() && !screenOpen, locked ? `🔒 ${cine.ownerName}` : '🎤 Karaoke');
           $('cineKaraBtn').disabled = locked;
           show('screenPanel', near && screenOpen);
-          show('cineAddBtn', true, isGlobal ? tr('🎬 Global xonada o‘chiq', '🎬 Off in the global room') : locked ? tr('🔒 Karaoke band', '🔒 Karaoke is on') : tr('📂 Rasm / video / musiqa', '📂 Picture / video / music'));
-          $('cineAddBtn').disabled = isGlobal || locked;
+          show('cineAddBtn', true, screenOff() ? tr('🎬 Global xonada o‘chiq', '🎬 Off in the global room') : locked ? tr('🔒 Karaoke band', '🔒 Karaoke is on') : tr('📂 Rasm / video / musiqa', '📂 Picture / video / music'));
+          $('cineAddBtn').disabled = screenOff() || locked;
           show('viewBox', picture && !locked);
           const label = ended ? tr('🔁 Qayta aytish', '🔁 Sing again') : cine.playing ? tr('⏸ To‘xtatish', '⏸ Pause') : tr('▶️ Davom etish', '▶️ Play');
           show('cinePlayBtn', timed && !locked, label);
@@ -3305,7 +3411,7 @@
         const dist = isInWorld ? stageDist(localPlayer.pos) : 99;
         if (boardTex && cineTex === boardTex && dist < 62 && t - boardAt > (lowRes ? 0.09 : 0.04)) { boardAt = t; drawBoard(t); }
         if (cinema.visible && dist < 45) {
-          const watching = cine.playing && (cine.kind === 'image' || cine.kind === 'video');
+          const watching = cine.playing && (cine.kind === 'image' || cine.kind === 'video' || isEmbed());
           const vibing = cine.playing && (cine.kind === 'audio' || cine.kind === 'karaoke') && !ended;
           for (const s of spectators) {
             const b = s.body;
@@ -3772,7 +3878,7 @@
         else if (a.action === 'drop') next.holder = '';
         else if (a.action === 'move') Object.assign(next, { rot: num(a.rot, cad.rot), scale: num(a.scale, cad.scale), zup: !!a.zup });
         else if (a.action === 'clear') Object.assign(next, emptyCad(), { holder: who });
-        else if (a.action === 'set' && !isGlobal && validId(a.cid) && assetKind.get(a.cid) === 'cad') {
+        else if (a.action === 'set' && !screenOff() && validId(a.cid) && assetKind.get(a.cid) === 'cad') {
           Object.assign(next, { id: a.cid, ext: a.ext, name: a.name, rot: 0, scale: 1, zup: a.ext === 'dxf' });
           if (cine.id && !cineLocked(who)) publishCine(emptyCine()); // ekranda loyiha ko‘rinsin
         } else return;
@@ -3823,7 +3929,7 @@
       $('cadFile').addEventListener('change', (e) => {
         const file = e.target.files[0];
         e.target.value = '';
-        if (!file || isGlobal || !holdingRemote()) return;
+        if (!file || screenOff() || !holdingRemote()) return;
         const ext = String(file.name).split('.').pop().toLowerCase();
         if (ext === 'dwg') return showToast(tr('DWG o‘qilmaydi: DXF yoki OBJ qilib saqlang', 'DWG is not supported: save as DXF or OBJ'));
         if (!CAD_EXT.includes(ext)) return showToast(tr('.obj yoki .dxf fayl tanlang', 'Choose an .obj or .dxf file'));
@@ -3840,15 +3946,15 @@
           if (!isInWorld) dropRemote(); // simsiz: qayoqqa bo‘lsa ham olib yuriladi
         }
         const near = isInWorld && !mine && !cad.holder && ride < 0 && nearRemote();
-        const key = [lang, near, mine, cadPanelOpen, isGlobal, cad.id, cad.zup].join();
+        const key = [lang, near, mine, cadPanelOpen, screenOff(), cad.id, cad.zup].join();
         if (key !== cadKey) {
           cadKey = key;
           const b = $('cadTakeBtn');
           b.classList.toggle('hidden', !near && !(mine && !cadPanelOpen));
           b.textContent = mine ? tr('🎛 Pult', '🎛 Remote') : tr('🎛 Pultni olish', '🎛 Take the remote');
           $('cadPanel').classList.toggle('hidden', !(mine && cadPanelOpen));
-          $('cadName').textContent = isGlobal ? tr('Global xonada o‘chiq', 'Off in the global room') : cad.id ? cad.name : tr('Model yo‘q', 'No model');
-          $('cadLoadBtn').disabled = isGlobal;
+          $('cadName').textContent = screenOff() ? tr('Global xonada o‘chiq', 'Off in the global room') : cad.id ? cad.name : tr('Model yo‘q', 'No model');
+          $('cadLoadBtn').disabled = screenOff();
           $('cadUpBtn').textContent = cad.zup ? tr('⬆️ O‘q: Z tepada', '⬆️ Up axis: Z') : tr('⬆️ O‘q: Y tepada', '⬆️ Up axis: Y');
         }
         if (mine && cadPanelOpen) {
@@ -3876,7 +3982,7 @@
       // ============================================================
       // 3i. Avtobus: maydonlar orasida o‘zi yuradigan umumiy transport
       // ============================================================
-      const BUS_SPEED = 9, BUS_WAIT = 7, SEATS = 8;
+      const BUS_SPEED = 15, BUS_WAIT = 4, SEATS = 8, BUS_COUNT = 8, LANE = 3;
       const busStops = (() => { // har bir bekatning yo‘l bo‘ylab masofasi
         const len = ROAD.getLength(), pts = ROAD.getSpacedPoints(600);
         return BUS_STOPS.map(([x, z, uz, en]) => {
@@ -3885,11 +3991,11 @@
           return { s: (best / 600) * len, uz, en };
         }).sort((a, b) => a.s - b.s);
       })();
-      const busPlan = (() => { // vaqt jadvali: yurish va to‘xtash bo‘laklari
+      const makePlan = (stops) => { // vaqt jadvali: yurish va to‘xtash bo‘laklari
         const len = ROAD.getLength(), plan = [];
         let t = 0;
-        busStops.forEach((stop, i) => {
-          const next = busStops[(i + 1) % busStops.length];
+        stops.forEach((stop, i) => {
+          const next = stops[(i + 1) % stops.length];
           const dist = (next.s - stop.s + len) % len || len;
           plan.push({ t0: t, dur: BUS_WAIT, s: stop.s, dist: 0, stop, next });
           t += BUS_WAIT;
@@ -3897,15 +4003,18 @@
           t += dist / BUS_SPEED;
         });
         return { plan, total: t, len };
-      })();
+      };
+      const busPlan = makePlan(busStops);
+      // teskari yo‘nalish: masofa orqaga qarab o‘lchanadi
+      const busPlanBack = makePlan(busStops.map((st) => Object.assign({}, st, { s: (busPlan.len - st.s) % busPlan.len })).sort((a, b) => a.s - b.s));
       let busOffset = 0; // host soati bilan farq
       const busTime = () => performance.now() / 1000 + busOffset;
       const applyBusClock = (t) => { if (Number.isFinite(t)) busOffset = t - performance.now() / 1000; };
       setInterval(() => { if (netMode === 'host' && guestConns.size) broadcastNetworkMessage({ type: 'busClock', t: busTime() }); }, 5000);
 
-      const buses = [0, 1, 2].map((n) => {
+      const buses = Array.from({ length: BUS_COUNT }, (_, n) => {
         const g = new THREE.Group();
-        const paint = std([0xf59e0b, 0x0ea5e9, 0x22c55e][n]), dark = std(0x1f2937), white = std(0xf8fafc), seat = std(0x7c3aed);
+        const paint = std([0xf59e0b, 0x0ea5e9, 0x22c55e, 0xef4444, 0xa855f7, 0xec4899, 0x14b8a6, 0xf97316][n]), dark = std(0x1f2937), white = std(0xf8fafc), seat = std(0x7c3aed);
         box(g, 3.6, 0.35, 8.4, paint, 0, 0.75, 0);
         for (const s of [-1, 1]) {
           box(g, 0.18, 0.8, 8.4, paint, s * 1.75, 1.3, 0);
@@ -3921,7 +4030,8 @@
         if (label) { label.position.set(0, 4.9, 0); g.add(label); }
         g.userData.moves = true;
         scene.add(g);
-        return { g, offset: (n * busPlan.total) / 3, stop: null, next: busStops[0], yaw: 0 };
+        const back = n % 2 === 1, plan = back ? busPlanBack : busPlan; // juft — oldinga, toq — orqaga
+        return { g, back, plan, offset: (Math.floor(n / 2) * plan.total) / (BUS_COUNT / 2), stop: null, next: plan.plan[0].next, yaw: 0 };
       });
       { // shahar ko‘chasi: asfalt, trotuar, bordyur
         const tex = (w, h, draw) => {
@@ -3936,8 +4046,8 @@
         const asphalt = tex(256, 256, (g) => {
           g.fillStyle = '#3f4248'; g.fillRect(0, 0, 256, 256);
           noise(g, 256, 256, 2600, ['#4b4f56', '#34373c', '#55585f']);
-          g.fillStyle = '#f8fafc'; g.fillRect(10, 0, 6, 256); g.fillRect(240, 0, 6, 256);
-          g.fillStyle = '#facc15'; g.fillRect(124, 20, 8, 130);
+          g.fillStyle = '#f8fafc'; g.fillRect(7, 0, 4, 256); g.fillRect(245, 0, 4, 256);
+          g.fillStyle = '#facc15'; g.fillRect(121, 0, 4, 256); g.fillRect(131, 0, 4, 256); // qo‘sh chiziq
         });
         const paving = tex(128, 128, (g) => {
           g.fillStyle = '#b9b4ab'; g.fillRect(0, 0, 128, 128);
@@ -3968,11 +4078,11 @@
           mesh.receiveShadow = true;
           scene.add(mesh);
         };
-        ribbon(-3.3, 3.3, 0.14, 0.14, mat(asphalt), 7);
+        ribbon(-6, 6, 0.14, 0.14, mat(asphalt), 7);
         const walk = mat(paving), curb = std(0xe2e8f0, { side: THREE.DoubleSide });
         for (const s of [-1, 1]) {
-          ribbon(s * 3.3, s * 3.6, 0.3, 0.3, curb, 3);
-          ribbon(s * 3.6, s * 5.3, 0.26, 0.26, walk, 2);
+          ribbon(s * 6, s * 6.3, 0.3, 0.3, curb, 3);
+          ribbon(s * 6.3, s * 8.2, 0.26, 0.26, walk, 2);
         }
       }
       const roadSide = (s, off) => { // yo‘l bo‘ylab s masofada, yon tomondagi nuqta
@@ -3982,8 +4092,8 @@
       };
       { // bekatlar: ayvon, o‘rindiq, nomi yozilgan belgi
         const metal = std(0x334155), glass = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
-        for (const st of busStops) {
-          const q = roadSide(st.s, 5.4), g = new THREE.Group();
+        for (const st of busStops) for (const side of [-1, 1]) {
+          const q = roadSide(st.s, side * 7.6), g = new THREE.Group();
           box(g, 2.0, 0.16, 4.6, std(0x94a3b8), 0, 0.22, 0, true);
           for (const z of [-2, 2]) for (const x of [-0.7, 0.8]) cyl(g, 0.07, 0.07, 2.6, 6, metal, x, 1.6, z);
           box(g, 2.3, 0.14, 4.8, std(0x0ea5e9), 0.05, 2.95, 0);
@@ -3994,7 +4104,7 @@
           const label = createTextSprite(`🚏 ${st.uz}`, 'rgba(15,23,42,0.85)', '#ffffff', '#38bdf8', 30);
           if (label) { label.position.set(0, 3.9, 0); g.add(label); }
           g.position.set(q.x, q.y, q.z);
-          g.rotation.y = q.yaw + Math.PI; // ochiq tomoni yo‘lga qaraydi
+          g.rotation.y = q.yaw + (side > 0 ? Math.PI : 0); // ochiq tomoni yo‘lga qaraydi
           scene.add(g);
         }
       }
@@ -4004,7 +4114,7 @@
         const trees = [], lamps = streetLamps;
         const free = (x, z) => {
           const r = roadNear(x, z);
-          if (r && r.d < 6) return false; // boshqa yo‘l bo‘lagi ustida
+          if (r && r.d < 8.8) return false; // boshqa yo‘l bo‘lagi ustida
           if (getTerrainHeight(x, z) < WATER_LEVEL + 0.5) return false;
           if (Math.abs(x - PAD.x) < PAD.w / 2 + 2 && Math.abs(z - PAD.z) < PAD.d / 2 + 2) return false;
           return !colliders.some((c) => x > c.x0 - 1.8 && x < c.x1 + 1.8 && z > c.z0 - 1.8 && z < c.z1 + 1.8);
@@ -4013,7 +4123,7 @@
         for (let s = 3; s < busPlan.len - 3; s += 7.5, i++) {
           if (busStops.some((st) => Math.abs(st.s - s) < 6 || Math.abs(st.s - s) > busPlan.len - 6)) continue;
           for (const side of [-1, 1]) {
-            const q = roadSide(s, side * 6.7);
+            const q = roadSide(s, side * 9.6);
             if (free(q.x, q.z)) (i % 3 === 2 ? lamps : trees).push({ x: q.x, y: q.y, z: q.z, s: i % 3 === 2 ? 1 : 0.8, ry: q.yaw + (side < 0 ? Math.PI : 0) });
           }
         }
@@ -4023,14 +4133,19 @@
         instanced(new THREE.SphereGeometry(0.3, 8, 6), lampMat, lamps, 4.35, true);
       }
       function placeBus(bus) {
-        const t = (((busTime() + bus.offset) % busPlan.total) + busPlan.total) % busPlan.total;
-        const part = busPlan.plan.find((p) => t < p.t0 + p.dur) || busPlan.plan[0];
-        const u = ((part.s + (part.dist * (t - part.t0)) / part.dur) % busPlan.len) / busPlan.len;
+        const { plan, total, len } = bus.plan;
+        const t = (((busTime() + bus.offset) % total) + total) % total;
+        const part = plan.find((p) => t < p.t0 + p.dur) || plan[0];
+        let u = ((part.s + (part.dist * (t - part.t0)) / part.dur) % len) / len;
+        if (bus.back) u = (1 - u) % 1;
         const p = ROAD.getPointAt(u), dir = ROAD.getTangentAt(u);
+        if (bus.back) dir.negate();
         bus.stop = part.stop;
         bus.next = part.next;
         bus.yaw = Math.atan2(dir.x, dir.z);
-        bus.g.position.set(p.x, Math.max(getTerrainHeight(p.x, p.z), WATER_LEVEL), p.z);
+        // o‘ng tomonlama harakat
+        const x = p.x - dir.z * LANE, z = p.z + dir.x * LANE;
+        bus.g.position.set(x, Math.max(getTerrainHeight(x, z), WATER_LEVEL), z);
         bus.g.rotation.y = bus.yaw;
       }
       const seatPos = (code, out) => { // code = avtobus * SEATS + o‘rin
@@ -4039,7 +4154,11 @@
         return out.set(bus.g.position.x + x * c + z * s, bus.g.position.y + 1.15, bus.g.position.z - x * s + z * c);
       };
       let busSeat = -1;
-      const nearBus = () => buses.findIndex((b) => Math.hypot(b.g.position.x - localPlayer.pos.x, b.g.position.z - localPlayer.pos.z) < 7);
+      const nearBus = () => { // eng yaqin avtobus
+        let best = -1, bd = 7;
+        buses.forEach((b, i) => { const d = Math.hypot(b.g.position.x - localPlayer.pos.x, b.g.position.z - localPlayer.pos.z); if (d < bd) { bd = d; best = i; } });
+        return best;
+      };
       function boardBus() {
         const n = nearBus();
         if (n < 0 || ride >= 0 || busSeat >= 0) return;
@@ -4078,104 +4197,40 @@
       // ============================================================
       // 7b. Video suhbat: odam (bosh va tana) fonsiz kesilib, pet ustida ko‘rinadi
       // ============================================================
-      const SEG_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
-      const CAM_PX = 192, CAM_NEAR = 14, CAM_FAR = 18;
-      let camOn = false, camBusy = false, camStream = null, camOutStream = null, camTimer = 0, segLoading = null, seg = null, segWait = false, segSeen = 0;
+      const CAM_PX = 240, CAM_NEAR = 14, CAM_FAR = 18;
+      let camOn = false, camBusy = false, camStream = null, camOutStream = null, camTimer = 0;
       const camVideo = document.createElement('video');
       camVideo.muted = true; camVideo.playsInline = true; camVideo.setAttribute('playsinline', '');
-      // chap yarmi rang, o‘ng yarmi niqob: WebRTC shaffoflikni uzatmaydi
       const camCanvas = document.createElement('canvas');
-      camCanvas.width = CAM_PX * 2; camCanvas.height = CAM_PX;
+      camCanvas.width = camCanvas.height = CAM_PX;
       const camG = camCanvas.getContext('2d');
-      const probe = document.createElement('canvas'); probe.width = 64; probe.height = 48;
-      const probeG = probe.getContext('2d', { willReadFrequently: true });
-      const maskTmp = document.createElement('canvas'); maskTmp.width = maskTmp.height = CAM_PX;
-      const maskG = maskTmp.getContext('2d');
-      const crop = { x: 0.2, y: 0, s: 0.75, set: false }; // x, y — kadr ulushi; s — tomoni (video balandligiga nisbatan)
-
-      function loadSeg() {
-        if (!segLoading) segLoading = new Promise((done, fail) => {
-          const tag = document.createElement('script');
-          tag.src = SEG_URL + 'selfie_segmentation.js';
-          tag.crossOrigin = 'anonymous';
-          tag.onload = () => {
-            seg = new window.SelfieSegmentation({ locateFile: (f) => SEG_URL + f });
-            seg.setOptions({ modelSelection: 1 });
-            seg.onResults(onSeg);
-            done();
-          };
-          tag.onerror = () => { segLoading = null; tag.remove(); fail(new Error('seg')); };
-          document.head.appendChild(tag);
-        });
-        return segLoading;
-      }
-      function placeholderFrame() { // odam topilmasa xona ko‘rinmaydi
-        camG.fillStyle = '#000'; camG.fillRect(0, 0, CAM_PX * 2, CAM_PX);
-        camG.font = `${CAM_PX * 0.5}px system-ui`; camG.textAlign = 'center'; camG.textBaseline = 'middle';
-        camG.fillText('🙂', CAM_PX / 2, CAM_PX / 2);
-        camG.fillStyle = '#fff'; camG.beginPath(); camG.arc(CAM_PX * 1.5, CAM_PX / 2, CAM_PX * 0.27, 0, Math.PI * 2); camG.fill();
-      }
-      function onSeg(res) {
-        if (!camOn) return;
-        const vw = res.image.width, vh = res.image.height;
-        probeG.clearRect(0, 0, 64, 48);
-        probeG.drawImage(res.segmentationMask, 0, 0, 64, 48);
-        const px = probeG.getImageData(0, 0, 64, 48).data;
-        let x0 = 64, x1 = -1, y0 = 48, n = 0;
-        for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) if (px[(y * 64 + x) * 4 + 3] > 128) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; }
-        if (n < 64 * 48 * 0.03) { if (performance.now() - segSeen > 700) placeholderFrame(); return; }
-        segSeen = performance.now();
-        // bosh va yelkalar: odamning tepasidan boshlanadigan kvadrat
-        let sum = 0, cnt = 0;
-        for (let y = y0; y < Math.min(48, y0 + 12); y++) for (let x = x0; x <= x1; x++) if (px[(y * 64 + x) * 4 + 3] > 128) { sum += x; cnt++; }
-        const headX = cnt ? sum / cnt / 64 : (x0 + x1) / 128;
-        const top = Math.max(0, y0 / 48 - 0.05);
-        const side = Math.max(0.45, Math.min(1, 1 - top, (((x1 - x0 + 1) / 64) * vw) / vh * 1.1));
-        const want = { s: side, x: headX - (side * vh) / vw / 2, y: Math.min(top, 1 - side) };
-        const k = crop.set ? 0.25 : 1;
-        for (const key of ['s', 'x', 'y']) crop[key] += (want[key] - crop[key]) * k;
-        crop.set = true;
-        const sw = crop.s * vh, sx = THREE.MathUtils.clamp(crop.x * vw, 0, Math.max(0, vw - sw)), sy = THREE.MathUtils.clamp(crop.y * vh, 0, vh - sw);
-        camG.fillStyle = '#000'; camG.fillRect(0, 0, CAM_PX * 2, CAM_PX);
-        camG.drawImage(res.image, sx, sy, sw, sw, 0, 0, CAM_PX, CAM_PX);
-        const mw = res.segmentationMask.width / vw, mh = res.segmentationMask.height / vh;
-        maskG.globalCompositeOperation = 'source-over'; maskG.clearRect(0, 0, CAM_PX, CAM_PX);
-        maskG.drawImage(res.segmentationMask, sx * mw, sy * mh, sw * mw, sw * mh, 0, 0, CAM_PX, CAM_PX);
-        maskG.globalCompositeOperation = 'source-in'; maskG.fillStyle = '#fff'; maskG.fillRect(0, 0, CAM_PX, CAM_PX);
-        camG.drawImage(maskTmp, CAM_PX, 0);
-      }
-      async function camTick() {
-        if (!camOn || segWait || !seg || camVideo.readyState < 2 || document.hidden) return;
-        segWait = true;
-        try { await seg.send({ image: camVideo }); }
-        catch (e) { setCam(false); showToast(tr('Bu qurilma videoni kesa olmadi', 'This device could not process the video')); }
-        segWait = false;
+      let camSpin = 0;
+      try { camSpin = (+localStorage.getItem('camSpin') || 0) % 360; } catch (e) {}
+      function camTick() { // kadrning o‘rtasidan kvadrat
+        if (!camOn || camVideo.readyState < 2 || document.hidden) return;
+        const w = camVideo.videoWidth, h = camVideo.videoHeight, s = Math.min(w, h);
+        if (!s) return;
+        // telefon yonbosh (o‘yin CSS bilan burilgan) bo‘lsa kadr ham buriladi; 🔄 qo‘shimcha burish
+        const turn = ((document.body.classList.contains('rot') ? 90 : 0) + camSpin) % 360;
+        camG.setTransform(1, 0, 0, 1, CAM_PX / 2, CAM_PX / 2);
+        camG.rotate((turn * Math.PI) / 180);
+        camG.drawImage(camVideo, (w - s) / 2, (h - s) / 2, s, s, -CAM_PX / 2, -CAM_PX / 2, CAM_PX, CAM_PX);
+        camG.setTransform(1, 0, 0, 1, 0, 0);
       }
 
-      // ---------- pet ustidagi shaffof rasm, hoshiyasi pet rangida ----------
-      function faceMesh(texture, color) {
-        const mat = new THREE.ShaderMaterial({
-          transparent: true, depthWrite: false,
-          uniforms: { map: { value: texture }, tint: { value: new THREE.Color(color) } },
-          vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-          fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 vUv;
-            float person(vec2 p) { if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return 0.0; return texture2D(map, vec2(0.5 + p.x * 0.5, p.y)).r; }
-            void main() {
-              float m = person(vUv), near = m;
-              for (int i = 0; i < 12; i++) { float a = float(i) * 0.5236; near = max(near, person(vUv + vec2(cos(a), sin(a)) * 0.04)); }
-              float inside = smoothstep(0.35, 0.65, m), edge = smoothstep(0.35, 0.65, near);
-              if (edge < 0.05) discard;
-              gl_FragColor = vec4(mix(tint, texture2D(map, vec2(vUv.x * 0.5, vUv.y)).rgb, inside), max(inside, edge));
-            }`,
-        });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), mat);
-        mesh.renderOrder = 5;
-        mesh.userData.moves = true;
-        mesh.visible = false;
-        scene.add(mesh);
-        return mesh;
+      // ---------- pet ustidagi video ----------
+      function faceMesh(texture) {
+        const group = new THREE.Group(), geo = new THREE.PlaneGeometry(2.2, 2.2);
+        const mat = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false, fog: false });
+        const front = new THREE.Mesh(geo, mat), back = new THREE.Mesh(geo, mat);
+        back.rotation.y = Math.PI; // orqadan ham ko‘zgudek bo‘lmasin
+        group.add(front, back);
+        group.userData = { moves: true, geo, mat };
+        group.visible = false;
+        scene.add(group);
+        return group;
       }
-      const dropMesh = (mesh) => { scene.remove(mesh); mesh.material.uniforms.map.value.dispose(); mesh.material.dispose(); mesh.geometry.dispose(); };
+      const dropMesh = (mesh) => { scene.remove(mesh); mesh.userData.mat.map.dispose(); mesh.userData.mat.dispose(); mesh.userData.geo.dispose(); };
       const liveTexture = (src) => { const t = src.tagName === 'VIDEO' ? new THREE.VideoTexture(src) : new THREE.CanvasTexture(src); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t; };
 
       // ---------- ulanish: faqat yaqindagilarga, past sifatda ----------
@@ -4211,8 +4266,7 @@
         video.muted = true; video.autoplay = true; video.playsInline = true; video.setAttribute('playsinline', '');
         video.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
         document.body.appendChild(video);
-        const rp = remotePlayers.get(call.peer);
-        const entry = { call, video, mesh: faceMesh(liveTexture(video), rp ? rp.color : '#f59e0b') };
+        const entry = { call, video, mesh: faceMesh(liveTexture(video)) };
         camIn.set(call.peer, entry);
         call.on('stream', (stream) => { video.srcObject = stream; video.play().catch(() => {}); });
         call.on('error', () => dropCamIn(call.peer));
@@ -4223,6 +4277,7 @@
         $('camBtn').classList.toggle('voice-on', camOn);
         $('camBtn').classList.toggle('cam-off', !camOn);
         $('camBtn').title = tr('Kamera', 'Camera');
+        $('camSpinBtn').classList.toggle('hidden', !camOn);
       }
       async function setCam(on) {
         if (camBusy) return;
@@ -4231,18 +4286,19 @@
           camBusy = true;
           try {
             const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' }, audio: false });
-            showToast(tr('Kamera tayyorlanmoqda...', 'Starting the camera...'));
-            try { await loadSeg(); }
-            catch (e) { stream.getTracks().forEach((t) => t.stop()); throw e; }
             camStream = stream;
             camVideo.srcObject = stream;
             await camVideo.play();
-            camOn = true; crop.set = false; segSeen = 0;
-            placeholderFrame();
+            camOn = true;
+            camTick();
             camOutStream = camCanvas.captureStream(12);
-            myFace = faceMesh(liveTexture(camCanvas), localPlayer.color);
+            myFace = faceMesh(liveTexture(camCanvas));
             camTimer = setInterval(camTick, 85);
-          } catch (e) { showToast(e.message === 'seg' ? tr('Video kesuvchi yuklanmadi (internetni tekshiring)', 'Could not load the video cutter (check your internet)') : tr('Kameraga ruxsat berilmadi', 'Camera permission denied')); }
+          } catch (e) {
+            if (camStream) camStream.getTracks().forEach((t) => t.stop());
+            camStream = null;
+            showToast(tr('Kamerani ochib bo‘lmadi (ruxsat bering)', 'Could not open the camera (allow access)'));
+          }
           camBusy = false;
         } else {
           camOn = false;
@@ -4255,23 +4311,34 @@
         renderCamBtn();
       }
       $('camBtn').addEventListener('click', () => setCam(!camOn));
+      $('camSpinBtn').addEventListener('click', () => {
+        camSpin = (camSpin + 90) % 360;
+        try { localStorage.setItem('camSpin', camSpin); } catch (e) {}
+        camTick();
+      });
       function resetCam() {
         setCam(false);
         for (const id of [...camIn.keys()]) dropCamIn(id);
       }
       let camScan = 0;
       function updateCam(now) {
-        const place = (mesh, group, show) => {
+        const place = (mesh, group, show) => { // video eng yaqin odamga yuzlanadi
           mesh.visible = show;
           if (!show) return;
-          mesh.position.set(group.position.x, group.position.y + 4.15, group.position.z);
-          mesh.quaternion.copy(camera.quaternion);
+          const p = group.position;
+          mesh.position.set(p.x, p.y + 4.15, p.z);
+          let best = null, bd = 30;
+          for (const g of [localPlayer.group, ...[...remotePlayers.values()].map((r) => r.group)]) {
+            const d = g === group ? Infinity : g.position.distanceTo(p);
+            if (d < bd) { bd = d; best = g; }
+          }
+          const to = best && !(best === localPlayer.group && group !== localPlayer.group) ? best.position : camera.position; // eng yaqin odam siz bo‘lsangiz, to‘g‘ri sizga qaraydi
+          mesh.rotation.y = Math.atan2(to.x - p.x, to.z - p.z);
         };
-        if (myFace) { place(myFace, localPlayer.group, isInWorld); myFace.material.uniforms.map.value.needsUpdate = true; }
+        if (myFace) { place(myFace, localPlayer.group, isInWorld); myFace.userData.mat.map.needsUpdate = true; }
         for (const [id, c] of camIn) {
           const rp = remotePlayers.get(id);
           if (!rp) { dropCamIn(id); continue; }
-          c.mesh.material.uniforms.tint.value.set(rp.color);
           place(c.mesh, rp.group, rp.cam && c.video.readyState >= 2 && rp.group.position.distanceTo(localPlayer.pos) < CAM_FAR);
         }
         if (now - camScan < 600) return;
@@ -4493,7 +4560,7 @@
         rp.targetPos.set(x, y, z);
         rp.flock = cleanFlock(d.fl);
         rp.cam = !!d.cm;
-        rp.bus = Number.isInteger(d.bs) && d.bs >= 0 && d.bs < 16 ? d.bs : -1;
+        rp.bus = Number.isInteger(d.bs) && d.bs >= 0 && d.bs < 128 ? d.bs : -1;
         rp.ride = Number.isInteger(d.rd) && d.rd >= 0 && d.rd < rideDragons.length ? d.rd : -1;
         rp.held = validMush(d.mh) ? d.mh : -1;
         rp.mf = Array.isArray(d.mf) ? d.mf.filter(validMush).slice(0, MUSH_FOLLOW_MAX) : [];
@@ -4853,8 +4920,10 @@
 
       const hostLabel = () => tr('Host yaratish (Xona ochish)', 'Create room (Host)');
       const GLOBAL_ID = 'dunyo-global-hamid-v1';
-      const GLOBAL_FILES = false; // notanishlar xonasida fayl almashish o'chiq
+      const GLOBAL_FILES = true; // global xonada ham ochiq: faylni bitta odam oladi, keyin u yo'qoladi
       let isGlobal = false;
+      const GLOBAL_SCREEN = true; // katta ekran va OBJ/DXF maydoni global xonada ham ishlaydi
+      const screenOff = () => isGlobal && !GLOBAL_SCREEN;
       let session = 0;
       function makeRoomCode() {
         const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -5486,7 +5555,7 @@
       // ============================================================
       // 11. Umumiy fayllar (OBJ pet va musiqa) — host orqali tarqatiladi
       // ============================================================
-      const ASSET_LIMIT = { model: 3 * 1024 * 1024, music: 30 * 1024 * 1024, screen: 30 * 1024 * 1024, cad: 15 * 1024 * 1024 };
+      const ASSET_LIMIT = { model: 3 * 1024 * 1024, music: 30 * 1024 * 1024, screen: 100 * 1024 * 1024, cad: 15 * 1024 * 1024 };
       const assets = new Map(); // id -> Blob
       const assetKind = new Map();
       const assetPending = new Set();
@@ -5500,7 +5569,7 @@
         const conn = fileConn({ op: 'asset-put', id, kind, size: blob.size, name: String(name).slice(0, 80) });
         let ok = false;
         const fail = () => { if (!ok && fileConns.has(conn)) { fileConns.delete(conn); showToast(tr('Faylni serverga yuklab bo‘lmadi', 'Upload failed')); conn.close(); } };
-        conn.on('open', () => streamBlob(conn, blob, (p) => { if (kind === 'music') setBoomNote(`${tr('Yuklanmoqda', 'Uploading')} ${p}%`); }).catch(fail));
+        conn.on('open', () => streamBlob(conn, blob, (p) => { if (kind === 'screen' && p % 10 === 0) showToast(`${tr('Ekranga yuklanmoqda', 'Sending to the screen')} ${p}%`); if (kind === 'music') setBoomNote(`${tr('Yuklanmoqda', 'Uploading')} ${p}%`); }).catch(fail));
         conn.on('data', (d) => { if (d === 'ok') { ok = true; fileConns.delete(conn); setTimeout(() => conn.close(), 800); setBoomNote(''); onDone && onDone(); } });
         conn.on('close', fail);
         conn.on('error', fail);
@@ -5543,7 +5612,7 @@
           let total = 0;
           for (const [, b] of assets) total += b.size;
           if (assets.has(id)) { conn.on('open', () => conn.send('ok')); return; }
-          if (((kind === 'screen' || kind === 'cad') && isGlobal) || !ASSET_LIMIT[kind] || !validId(id) || !(size > 0 && size <= ASSET_LIMIT[kind]) || total + size > 120 * 1024 * 1024) return reject();
+          if (((kind === 'screen' || kind === 'cad') && screenOff()) || !ASSET_LIMIT[kind] || !validId(id) || !(size > 0 && size <= ASSET_LIMIT[kind]) || total + size > 240 * 1024 * 1024) return reject();
           fileConns.add(conn);
           collect(conn, size, () => {}, (blob) => {
             assets.set(id, blob); assetKind.set(id, kind);
@@ -5668,7 +5737,7 @@
         if (!rec) {
           let total = 0;
           for (const [, b] of assets) total += b.size;
-          if (mdlIn.size >= 16 || total + size > 120 * 1024 * 1024) return;
+          if (mdlIn.size >= 16 || total + size > 240 * 1024 * 1024) return;
           mdlIn.set(key, (rec = { parts: new Array(n), got: 0, bytes: 0, size }));
         }
         if (rec.parts[i]) return;
